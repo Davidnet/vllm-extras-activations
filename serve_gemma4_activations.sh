@@ -11,5 +11,5 @@ export ACTIVATION_PROCESSOR_SOCKET="${ACTIVATION_PROCESSOR_SOCKET:-/tmp/vllm-act
 vllm serve google/gemma-4-E4B-it \
     --dtype bfloat16 \
     --tensor-parallel-size 1 \
-    --extract-activation-layers 7 12 14 \
+    --extract-activation-layers 8 \
     --activation-processor-socket "${ACTIVATION_PROCESSOR_SOCKET}"

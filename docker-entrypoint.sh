@@ -12,7 +12,9 @@ VLLM_HOST="${VLLM_HOST:-0.0.0.0}"
 VLLM_PORT="${VLLM_PORT:-8000}"
 VLLM_DTYPE="${VLLM_DTYPE:-bfloat16}"
 TENSOR_PARALLEL_SIZE="${TENSOR_PARALLEL_SIZE:-1}"
-ACTIVATION_LAYERS="${ACTIVATION_LAYERS:-7 12 14}"
+ACTIVATION_LAYERS="${ACTIVATION_LAYERS:-8}"
+ACTIVATION_EXPLANATION_TOP_K="${ACTIVATION_EXPLANATION_TOP_K:-5}"
+ACTIVATION_PROCESSOR_DEVICE="${ACTIVATION_PROCESSOR_DEVICE:-auto}"
 ACTIVATION_PROCESSOR_LOG_LEVEL="${ACTIVATION_PROCESSOR_LOG_LEVEL:-info}"
 
 sidecar_pid=""
@@ -33,10 +35,14 @@ rm -f "${ACTIVATION_PROCESSOR_SOCKET}"
 
 uv run --script activation_processor_sidecar.py \
     --socket "${ACTIVATION_PROCESSOR_SOCKET}" \
-    --log-level "${ACTIVATION_PROCESSOR_LOG_LEVEL}" &
+    --log-level "${ACTIVATION_PROCESSOR_LOG_LEVEL}" \
+    --base-model "${MODEL_NAME}" \
+    --layers "${ACTIVATION_LAYERS}" \
+    --top-k "${ACTIVATION_EXPLANATION_TOP_K}" \
+    --device "${ACTIVATION_PROCESSOR_DEVICE}" &
 sidecar_pid="$!"
 
-for _ in $(seq 1 100); do
+for _ in $(seq 1 600); do
     if [[ -S "${ACTIVATION_PROCESSOR_SOCKET}" ]]; then
         break
     fi
@@ -44,7 +50,7 @@ for _ in $(seq 1 100); do
         echo "Activation processor sidecar exited before creating ${ACTIVATION_PROCESSOR_SOCKET}" >&2
         exit 1
     fi
-    sleep 0.1
+    sleep 1
 done
 
 if [[ ! -S "${ACTIVATION_PROCESSOR_SOCKET}" ]]; then

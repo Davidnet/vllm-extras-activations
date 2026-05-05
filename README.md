@@ -38,7 +38,7 @@ Start the Gemma 4 vLLM server in another terminal:
 ```
 
 The server starts `google/gemma-4-E4B-it` with activation extraction enabled for
-layers `7`, `12`, and `14`, and listens on:
+layer `8`, and listens on:
 
 ```text
 http://127.0.0.1:8000
@@ -71,7 +71,8 @@ Useful runtime overrides:
 ```bash
 docker run --rm --gpus all -p 8000:8000 \
   -e MODEL_NAME="google/gemma-4-E4B-it" \
-  -e ACTIVATION_LAYERS="7 12 14" \
+  -e ACTIVATION_LAYERS="8" \
+  -e ACTIVATION_EXPLANATION_TOP_K="5" \
   -e TENSOR_PARALLEL_SIZE="1" \
   -e VLLM_DTYPE="bfloat16" \
   vllm-extras-activations
@@ -103,7 +104,8 @@ curl http://127.0.0.1:8000/v1/chat/completions \
   }'
 ```
 
-The response includes processed sidecar output:
+The response includes processed sidecar output. For each activation layer, the
+sidecar returns the top active SAE features from `kiji-inspector`:
 
 ```json
 {
@@ -114,9 +116,13 @@ The response includes processed sidecar output:
         "content": "Hello"
       },
       "explanations": {
-        "7": {"length": 2560},
-        "12": {"length": 2560},
-        "14": {"length": 2560}
+        "8": [
+          {
+            "feature_id": 123,
+            "description": "example feature description",
+            "activation": 1.234
+          }
+        ]
       }
     }
   ]
@@ -139,5 +145,10 @@ The sidecar implementation is in:
 activation_processor_sidecar.py
 ```
 
-The current implementation returns `len(vector)` for each requested layer. Replace
-that logic with the real downstream model call when ready.
+At startup, the sidecar loads one `kiji-inspector` SAE for each configured layer.
+It uses the captured activation vector to return the top `k` feature
+descriptions. Configure `k` with:
+
+```bash
+ACTIVATION_EXPLANATION_TOP_K=10 ./serve_activation_processor.sh
+```
